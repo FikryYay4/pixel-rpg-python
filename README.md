@@ -11,6 +11,7 @@ python main.py
 
 ## Kontrol
 - Gerak: WASD / tombol panah
+- Pause/resume: ESC atau P, mute: M
 - Serang slime: SPASI
 - Bicara dengan NPC: E
 - Mulai: ENTER, main lagi setelah kalah: R
