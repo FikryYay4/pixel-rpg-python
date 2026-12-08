@@ -299,6 +299,63 @@ def draw_chest(screen, rect, cam, opened, frame):
         pygame.draw.rect(screen, (90, 60, 30), (x + 3, y + 10, 26, 8))
 
 
+PROPS = [("house", 1, 7), ("house", 24, 1), ("fence", 5, 8), ("fence", 6, 8), ("fence", 21, 12),
+         ("lamp", 10, 2), ("lamp", 18, 16), ("lamp", 4, 12), ("rock", 12, 7), ("rock", 23, 15),
+         ("bush", 9, 11), ("bush", 20, 4), ("bush", 6, 15), ("sign", 8, 3), ("barrel", 3, 9),
+         ("barrel", 26, 9), ("well", 16, 12), ("campfire", 13, 15)]
+
+
+def draw_props(screen, cam, frame):
+    for kind, col, row in PROPS:
+        x, y = col * TILE - cam.x, row * TILE - cam.y
+        if x < -90 or y < -90 or x > WIDTH + 90 or y > HEIGHT + 90:
+            continue
+        if kind == "house":
+            pygame.draw.rect(screen, (238, 222, 190), (x, y + 22, 62, 42))
+            pygame.draw.polygon(screen, (176, 76, 56), [(x - 5, y + 24), (x + 31, y - 6), (x + 67, y + 24)])
+            pygame.draw.rect(screen, (110, 72, 42), (x + 24, y + 38, 15, 26))
+            pygame.draw.rect(screen, (255, 226, 140), (x + 7, y + 34, 12, 12))
+            pygame.draw.rect(screen, (255, 226, 140), (x + 44, y + 34, 12, 12))
+        elif kind == "fence":
+            for i in range(3):
+                pygame.draw.rect(screen, (150, 108, 66), (x + i * 11, y + 10, 6, 20))
+            pygame.draw.rect(screen, (170, 126, 78), (x, y + 15, 32, 5))
+        elif kind == "lamp":
+            glow = pygame.Surface((70, 70), pygame.SRCALPHA)
+            pygame.draw.circle(glow, (255, 214, 110, 54 + int(18 * math.sin(frame / 9 + col))), (35, 35), 32)
+            screen.blit(glow, (x - 19, y - 24))
+            pygame.draw.rect(screen, (70, 60, 50), (x + 14, y + 8, 4, 24))
+            pygame.draw.rect(screen, (255, 224, 130), (x + 9, y, 14, 14), border_radius=3)
+        elif kind == "rock":
+            pygame.draw.ellipse(screen, (128, 134, 140), (x + 2, y + 14, 28, 16))
+            pygame.draw.ellipse(screen, (156, 162, 168), (x + 7, y + 9, 18, 13))
+        elif kind == "bush":
+            pygame.draw.circle(screen, (52, 128, 66), (x + 11, y + 20), 10)
+            pygame.draw.circle(screen, (68, 150, 80), (x + 21, y + 17), 11)
+            pygame.draw.circle(screen, (240, 120, 160), (x + 16, y + 14), 2)
+        elif kind == "sign":
+            pygame.draw.rect(screen, (110, 76, 44), (x + 14, y + 14, 4, 18))
+            pygame.draw.rect(screen, (176, 132, 80), (x + 2, y + 2, 28, 15), border_radius=2)
+        elif kind == "barrel":
+            pygame.draw.rect(screen, (146, 98, 56), (x + 6, y + 8, 20, 24), border_radius=5)
+            pygame.draw.line(screen, (100, 66, 36), (x + 6, y + 16), (x + 26, y + 16), 3)
+            pygame.draw.line(screen, (100, 66, 36), (x + 6, y + 25), (x + 26, y + 25), 3)
+        elif kind == "well":
+            pygame.draw.ellipse(screen, (130, 130, 136), (x, y + 16, 34, 16))
+            pygame.draw.ellipse(screen, (70, 140, 190), (x + 5, y + 19, 24, 10))
+            pygame.draw.rect(screen, (110, 76, 44), (x + 3, y, 4, 20))
+            pygame.draw.rect(screen, (110, 76, 44), (x + 27, y, 4, 20))
+            pygame.draw.polygon(screen, (176, 76, 56), [(x - 2, y + 2), (x + 17, y - 10), (x + 36, y + 2)])
+        elif kind == "campfire":
+            for i in range(5):
+                pygame.draw.circle(screen, (120, 120, 126), (x + 6 + i * 6, y + 26), 4)
+            flicker = int(math.sin(frame / 4) * 3)
+            pygame.draw.polygon(screen, (240, 120, 40), [(x + 7, y + 26), (x + 16, y + 4 + flicker), (x + 25, y + 26)])
+            pygame.draw.polygon(screen, (255, 210, 90), [(x + 11, y + 26), (x + 16, y + 13 - flicker), (x + 21, y + 26)])
+            if frame % 9 == 0:
+                pass
+
+
 def button(screen, font, text, rect, mouse):
     hover = rect.collidepoint(mouse)
     pygame.draw.rect(screen, (70, 120, 80) if hover else (48, 88, 60), rect, border_radius=10)
@@ -335,6 +392,7 @@ def main():
             "npc": pygame.Rect(7 * TILE + 4, 2 * TILE + 4, 24, 24),
             "dialog": False, "hurt": 0, "swing": 0, "facing": 1, "message": "", "msg_time": 0,
             "stage": 1, "arrows": [], "bones": [], "dash_cd": 0, "heal_cd": 0, "rare": "", "rare_time": 0,
+            "charge": 0, "stamina": 100, "numbers": [], "shake": 0, "story": 420,
         }
 
     g = reset()
@@ -378,9 +436,6 @@ def main():
                                 g["coins"] += random.randint(5, 15)
                                 burst(particles, enemy.rect.centerx, enemy.rect.centery, (250, 220, 90), 22)
                                 g["message"], g["msg_time"] = f"{enemy.kind.capitalize()} kalah! +koin", 150
-                elif state == "play" and event.key in (pygame.K_k, pygame.K_l):
-                    sounds.play("swing")
-                    g["arrows"].append([pygame.Vector2(g["player"].center), g["facing"]])
                 elif state == "play" and event.key == pygame.K_LSHIFT and g["dash_cd"] == 0:
                     g["dash_cd"] = 180
                     move(g["player"], g["facing"] * 74, 0)
@@ -457,7 +512,7 @@ def main():
                         g, particles, state = reset(), [], "play"
                     else:
                         state = action
-            hint = small.render("WASD gerak | SPASI pedang | K panah | SHIFT dash | Q heal | E interaksi | ESC pause", True, (200, 220, 200))
+            hint = small.render("WASD gerak | SPASI pedang | tahan K tarik panah, lepas tembak | SHIFT dash | Q heal", True, (200, 220, 200))
             screen.blit(hint, hint.get_rect(center=(WIDTH // 2, HEIGHT - 36)))
             pygame.display.flip()
             clock.tick(FPS)
@@ -487,16 +542,34 @@ def main():
         g["dash_cd"] = max(0, g["dash_cd"] - 1)
         g["heal_cd"] = max(0, g["heal_cd"] - 1)
         g["rare_time"] = max(0, g["rare_time"] - 1)
+        drawing = keys[pygame.K_k] or keys[pygame.K_l]
+        if drawing and g["stamina"] > 0:
+            g["charge"] = min(100, g["charge"] + 2.2)
+            g["stamina"] = max(0, g["stamina"] - 0.55)
+            if g["charge"] >= 100 and frame % 4 == 0:
+                burst(particles, g["player"].centerx + g["facing"] * 26, g["player"].centery,
+                      (255, 220, 100), 2)
+        elif g["charge"] > 0:
+            power = 0.45 + g["charge"] / 100 * 1.5
+            g["arrows"].append([pygame.Vector2(g["player"].center), g["facing"], power])
+            sounds.play("swing")
+            g["shake"] = 5 if g["charge"] >= 100 else 2
+            g["charge"] = 0
+        else:
+            g["stamina"] = min(100, g["stamina"] + 0.8)
         for arrow in list(g["arrows"]):
-            arrow[0].x += arrow[1] * 9
+            arrow[0].x += arrow[1] * 9 * arrow[2]
+            if frame % 2 == 0:
+                particles.append(Particle(arrow[0].x, arrow[0].y, (255, 240, 190), 0.25, 14, 2, 0))
             rect = pygame.Rect(arrow[0].x - 8, arrow[0].y - 2, 16, 4)
             if not (0 < arrow[0].x < len(MAP[0]) * TILE):
                 g["arrows"].remove(arrow)
                 continue
             for enemy in list(g["enemies"]):
                 if rect.colliderect(enemy.rect):
-                    enemy.hp -= g["damage"]
+                    enemy.hp -= int(g["damage"] * arrow[2])
                     enemy.flash = 6
+                    g["numbers"].append([enemy.rect.centerx, enemy.rect.top - 14, str(int(g["damage"] * arrow[2])), 46, (255, 240, 150)])
                     sounds.play("hit")
                     burst(particles, enemy.rect.centerx, enemy.rect.centery, (255, 230, 150))
                     g["arrows"].remove(arrow)
@@ -530,6 +603,13 @@ def main():
         g["hurt"] = max(0, g["hurt"] - 1)
         g["swing"] = max(0, g["swing"] - 1)
         g["msg_time"] = max(0, g["msg_time"] - 1)
+        g["shake"] = max(0, g["shake"] - 1)
+        g["story"] = max(0, g["story"] - 1)
+        for number in list(g["numbers"]):
+            number[1] -= 0.8
+            number[3] -= 1
+            if number[3] <= 0:
+                g["numbers"].remove(number)
         for potion in list(g["potions"]):
             if g["player"].colliderect(potion):
                 g["potions"].remove(potion)
@@ -564,6 +644,7 @@ def main():
             max(0, min(g["player"].centery - HEIGHT // 2, len(MAP) * TILE - HEIGHT)),
         )
         draw_map(screen, cam, frame)
+        draw_props(screen, cam, frame)
         for chest, opened in g["chests"]:
             draw_chest(screen, chest, cam, opened, frame)
         for potion in g["potions"]:
@@ -594,10 +675,26 @@ def main():
         blade = (250, 220, 90) if "Legendaris" in g["weapon"] else (210, 220, 230) if "Baja" in g["weapon"] else (170, 120, 70)
         pygame.draw.line(screen, blade, hand, tip, 5)
         pygame.draw.line(screen, (90, 60, 30), hand - (tip - hand).normalize() * 7, hand, 5)
-        bow_pos = hand + pygame.Vector2(-g["facing"] * 26, -6)
-        pygame.draw.arc(screen, (140, 95, 50), pygame.Rect(bow_pos.x - 8, bow_pos.y - 16, 16, 32),
-                        -1.2 if g["facing"] > 0 else 1.9, 1.2 if g["facing"] > 0 else 4.4, 3)
-        for pos, direction in g["arrows"]:
+        # busur: tali ditarik sesuai charge, panah siap lepas
+        bow_c = pygame.Vector2(g["player"].centerx - cam.x + g["facing"] * 24,
+                               g["player"].centery - cam.y - 2)
+        top = bow_c + pygame.Vector2(0, -24)
+        bottom = bow_c + pygame.Vector2(0, 24)
+        pull = g["charge"] / 100 * 20
+        string_mid = bow_c + pygame.Vector2(-g["facing"] * (4 + pull), 0)
+        pygame.draw.arc(screen, (140, 95, 50), pygame.Rect(bow_c.x - 12, bow_c.y - 25, 24, 50),
+                        -1.35 if g["facing"] > 0 else 1.8, 1.35 if g["facing"] > 0 else 4.5, 4)
+        pygame.draw.line(screen, (245, 245, 245), top, string_mid, 2)
+        pygame.draw.line(screen, (245, 245, 245), string_mid, bottom, 2)
+        if g["charge"] > 0:
+            arrow_tip = bow_c + pygame.Vector2(g["facing"] * 30, 0)
+            pygame.draw.line(screen, (230, 200, 150), string_mid, arrow_tip, 3)
+            pygame.draw.polygon(screen, (240, 240, 240),
+                                [arrow_tip, arrow_tip + pygame.Vector2(-g["facing"] * 8, -4),
+                                 arrow_tip + pygame.Vector2(-g["facing"] * 8, 4)])
+            if g["charge"] >= 100:
+                pygame.draw.circle(screen, (255, 220, 100), arrow_tip, 6, 2)
+        for pos, direction, _power in g["arrows"]:
             start = (pos.x - cam.x - direction * 12, pos.y - cam.y)
             end = (pos.x - cam.x + direction * 10, pos.y - cam.y)
             pygame.draw.line(screen, (230, 200, 150), start, end, 3)
@@ -626,12 +723,20 @@ def main():
         screen.blit(vignette, (0, 0))
 
         # HUD
-        pygame.draw.rect(screen, (20, 26, 22, 190), (12, 12, 300, 86), border_radius=10)
+        pygame.draw.rect(screen, (20, 26, 22, 190), (12, 12, 300, 96), border_radius=10)
         pygame.draw.rect(screen, (40, 40, 40), (22, 22, 204, 20))
         pygame.draw.rect(screen, (220, 60, 60), (24, 24, max(0, g["hp"]) * 2, 16))
         screen.blit(small.render(f"HP {max(0, g['hp'])}/100", True, (255, 255, 255)), (232, 20))
-        screen.blit(small.render(f"Koin: {g['coins']}   Musuh: {len(g['enemies'])}", True, (255, 230, 150)), (22, 48))
-        screen.blit(small.render(f"Senjata: {g['weapon']} (dmg {g['damage']})", True, (200, 225, 255)), (22, 72))
+        pygame.draw.rect(screen, (40, 40, 40), (22, 44, 204, 10))
+        pygame.draw.rect(screen, (90, 220, 140), (24, 46, int(g["stamina"]) * 2, 6))
+        if g["charge"] > 0:
+            pygame.draw.rect(screen, (40, 40, 40), (WIDTH // 2 - 110, HEIGHT - 86, 220, 16))
+            color = (255, 210, 80) if g["charge"] >= 100 else (120, 220, 255)
+            pygame.draw.rect(screen, color, (WIDTH // 2 - 108, HEIGHT - 84, int(g["charge"]) * 216 // 100, 12))
+            label = small.render("TENAGA PANAH" + (" MAX!" if g["charge"] >= 100 else ""), True, (255, 255, 255))
+            screen.blit(label, label.get_rect(center=(WIDTH // 2, HEIGHT - 100)))
+        screen.blit(small.render(f"Koin: {g['coins']}   Musuh: {len(g['enemies'])}", True, (255, 230, 150)), (22, 58))
+        screen.blit(small.render(f"Senjata: {g['weapon']} (dmg {g['damage']})", True, (200, 225, 255)), (22, 78))
         screen.blit(small.render("ESC pause | M mute", True, (220, 220, 220)), (WIDTH - 170, 16))
         dash = "siap" if g["dash_cd"] == 0 else f"{g['dash_cd'] // 60 + 1}d"
         heal = "siap" if g["heal_cd"] == 0 else f"{g['heal_cd'] // 60 + 1}d"
@@ -654,6 +759,15 @@ def main():
             screen.blit(font.render("Penjaga Desa:", True, (255, 220, 120)), (72, HEIGHT - 108))
             screen.blit(small.render("Monster menyerang desa! Buka peti harta di timur laut", True, (255, 255, 255)), (72, HEIGHT - 74))
             screen.blit(small.render("untuk Pedang Baja, lalu kalahkan semuanya.", True, (255, 255, 255)), (72, HEIGHT - 50))
+        for x, y, text, _life, color in g["numbers"]:
+            screen.blit(font.render(text, True, color), (x - cam.x, y - cam.y))
+        if g["story"] and g["stage"] == 1:
+            box = pygame.Rect(90, 118, WIDTH - 180, 104)
+            pygame.draw.rect(screen, (18, 22, 34, 235), box, border_radius=14)
+            pygame.draw.rect(screen, (255, 220, 120), box, 2, border_radius=14)
+            screen.blit(font.render("Cerita: Desa diserang monster dari dungeon!", True, (255, 220, 120)), (116, 136))
+            screen.blit(small.render("Bicara dengan Penjaga Desa, buka peti harta, kalahkan monster,", True, (255, 255, 255)), (116, 172))
+            screen.blit(small.render("lalu turun ke dungeon dan selamatkan desa.", True, (255, 255, 255)), (116, 196))
         if g["msg_time"]:
             label = font.render(g["message"], True, (255, 240, 170))
             screen.blit(label, label.get_rect(center=(WIDTH // 2, 128)))
