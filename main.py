@@ -92,12 +92,16 @@ def main():
     font = pygame.font.SysFont(None, 28)
     hp, slime_hp, hurt_cooldown, swing = 100, 60, 0, 0
     potion = pygame.Rect(8 * TILE + 6, 14 * TILE + 6, 20, 20)
+    npc = pygame.Rect(5 * TILE + 4, 2 * TILE + 4, 24, 24)
+    dialog = False
     frames = 0
     running = True
     while running:
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
+            if event.type == pygame.KEYDOWN and event.key == pygame.K_e and player.inflate(48, 48).colliderect(npc):
+                dialog = not dialog
             if event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE and swing == 0:
                 swing = 12
                 if slime_hp > 0 and player.inflate(56, 56).colliderect(slime):
@@ -134,6 +138,14 @@ def main():
             pygame.draw.circle(screen, (30, 80, 40), (slime.centerx + 5 - cam.x, slime.centery - cam.y), 3)
         if swing:
             pygame.draw.arc(screen, (255, 255, 255), player.inflate(44, 44).move(-cam.x, -cam.y), 0, 3.14, 4)
+        pygame.draw.rect(screen, (90, 120, 220), npc.move(-cam.x, -cam.y), border_radius=6)
+        pygame.draw.circle(screen, (240, 210, 180), (npc.centerx - cam.x, npc.top + 8 - cam.y), 5)
+        if player.inflate(48, 48).colliderect(npc) and not dialog:
+            screen.blit(font.render("Tekan E untuk bicara", True, (255, 255, 255)), (WIDTH // 2 - 90, HEIGHT - 70))
+        if dialog:
+            pygame.draw.rect(screen, (20, 20, 30), (40, HEIGHT - 110, WIDTH - 80, 80), border_radius=10)
+            screen.blit(font.render("Penjaga Desa:", True, (255, 220, 120)), (60, HEIGHT - 96))
+            screen.blit(font.render("Slime hijau mengganggu desa. Kalahkan dia, hati-hati!", True, (255, 255, 255)), (60, HEIGHT - 64))
         pygame.draw.rect(screen, (40, 40, 40), (16, 16, 204, 22))
         pygame.draw.rect(screen, (220, 60, 60), (18, 18, hp * 2, 18))
         screen.blit(font.render(f"HP {hp}", True, (255, 255, 255)), (16, 42))
