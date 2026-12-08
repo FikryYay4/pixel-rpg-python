@@ -13,22 +13,29 @@ FPS = 60
 
 # Peta tile: # dinding, . rumput, T pohon (dinding), P pemain
 MAP = [
-    "####################",
-    "#....T......T......#",
-    "#..P...............#",
-    "#......####........#",
-    "#..T...#..#....T...#",
-    "#......#..#........#",
-    "#......####....##..#",
-    "#..............#...#",
-    "#....T.........##..#",
-    "#..........T.......#",
-    "#..T...............#",
-    "#.......####.......#",
-    "#.......#..........#",
-    "#..T....#....T.....#",
-    "####################",
+    "##############################",
+    "#....T......T......#....T....#",
+    "#..P...............#.........#",
+    "#......####........#..T......#",
+    "#..T...#..#....T...####......#",
+    "#......#..#..................#",
+    "#......####....##......T.....#",
+    "#..............#.............#",
+    "#....T.........##....####....#",
+    "#..........T.........#..#....#",
+    "#..T.................####....#",
+    "#.......####.................#",
+    "#.......#..........T....T....#",
+    "#..T....#....T...............#",
+    "#............................#",
+    "#....T......####......T......#",
+    "#...........#..#.............#",
+    "#..T........####.....T.......#",
+    "#............................#",
+    "##############################",
 ]
+WALLS = {(c, r) for r, line in enumerate(MAP) for c, cell in enumerate(line) if cell in "#T"}
+SPAWN = next((c, r) for r, line in enumerate(MAP) for c, cell in enumerate(line) if cell == "P")
 
 COLORS = {
     "grass": (86, 160, 84),
@@ -40,10 +47,10 @@ COLORS = {
 }
 
 
-def draw_map(screen):
+def draw_map(screen, cam):
     for row, line in enumerate(MAP):
         for col, cell in enumerate(line):
-            x, y = col * TILE, row * TILE
+            x, y = col * TILE - cam.x, row * TILE - cam.y
             grass = COLORS["grass"] if (row + col) % 2 == 0 else COLORS["grass_dark"]
             pygame.draw.rect(screen, grass, (x, y, TILE, TILE))
             if cell == "#":
@@ -54,19 +61,43 @@ def draw_map(screen):
                 pygame.draw.circle(screen, COLORS["tree"], (x + 16, y + 14), 13)
 
 
+def move(rect, dx, dy):
+    rect.x += dx
+    rect.y += dy
+    for col, row in WALLS:
+        wall = pygame.Rect(col * TILE, row * TILE, TILE, TILE)
+        if rect.colliderect(wall):
+            if dx > 0: rect.right = wall.left
+            elif dx < 0: rect.left = wall.right
+            if dy > 0: rect.bottom = wall.top
+            elif dy < 0: rect.top = wall.bottom
+
+
 def main():
     pygame.init()
     screen = pygame.display.set_mode((WIDTH, HEIGHT))
     pygame.display.set_caption("Pixel RPG")
     clock = pygame.time.Clock()
     shot = sys.argv[sys.argv.index("--screenshot") + 1] if "--screenshot" in sys.argv else None
+    player = pygame.Rect(SPAWN[0] * TILE + 4, SPAWN[1] * TILE + 4, 24, 24)
     frames = 0
     running = True
     while running:
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
-        draw_map(screen)
+        keys = pygame.key.get_pressed()
+        dx = (keys[pygame.K_RIGHT] or keys[pygame.K_d]) - (keys[pygame.K_LEFT] or keys[pygame.K_a])
+        dy = (keys[pygame.K_DOWN] or keys[pygame.K_s]) - (keys[pygame.K_UP] or keys[pygame.K_w])
+        move(player, dx * 3, 0)
+        move(player, 0, dy * 3)
+        cam = pygame.Vector2(
+            max(0, min(player.centerx - WIDTH // 2, len(MAP[0]) * TILE - WIDTH)),
+            max(0, min(player.centery - HEIGHT // 2, len(MAP) * TILE - HEIGHT)),
+        )
+        draw_map(screen, cam)
+        pygame.draw.rect(screen, (240, 200, 80), player.move(-cam.x, -cam.y), border_radius=6)
+        pygame.draw.circle(screen, (60, 60, 60), (player.centerx - cam.x, player.top + 8 - cam.y), 5)
         pygame.display.flip()
         clock.tick(FPS)
         frames += 1
