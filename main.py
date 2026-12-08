@@ -89,12 +89,19 @@ def main():
     shot = sys.argv[sys.argv.index("--screenshot") + 1] if "--screenshot" in sys.argv else None
     player = pygame.Rect(SPAWN[0] * TILE + 4, SPAWN[1] * TILE + 4, 24, 24)
     slime = pygame.Rect(14 * TILE, 10 * TILE, 26, 22)
+    font = pygame.font.SysFont(None, 28)
+    hp, slime_hp, hurt_cooldown, swing = 100, 60, 0, 0
+    potion = pygame.Rect(8 * TILE + 6, 14 * TILE + 6, 20, 20)
     frames = 0
     running = True
     while running:
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
+            if event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE and swing == 0:
+                swing = 12
+                if slime_hp > 0 and player.inflate(56, 56).colliderect(slime):
+                    slime_hp -= 20
         keys = pygame.key.get_pressed()
         dx = (keys[pygame.K_RIGHT] or keys[pygame.K_d]) - (keys[pygame.K_LEFT] or keys[pygame.K_a])
         dy = (keys[pygame.K_DOWN] or keys[pygame.K_s]) - (keys[pygame.K_UP] or keys[pygame.K_w])
@@ -104,13 +111,32 @@ def main():
             max(0, min(player.centerx - WIDTH // 2, len(MAP[0]) * TILE - WIDTH)),
             max(0, min(player.centery - HEIGHT // 2, len(MAP) * TILE - HEIGHT)),
         )
-        chase(slime, player)
+        if slime_hp > 0:
+            chase(slime, player)
+            if player.colliderect(slime) and hurt_cooldown == 0:
+                hp -= 10
+                hurt_cooldown = 60
+        hurt_cooldown = max(0, hurt_cooldown - 1)
+        swing = max(0, swing - 1)
+        if potion and player.colliderect(potion):
+            hp = min(100, hp + 40)
+            potion = None
         draw_map(screen, cam)
         pygame.draw.rect(screen, (240, 200, 80), player.move(-cam.x, -cam.y), border_radius=6)
         pygame.draw.circle(screen, (60, 60, 60), (player.centerx - cam.x, player.top + 8 - cam.y), 5)
-        pygame.draw.ellipse(screen, (90, 200, 120), slime.move(-cam.x, -cam.y))
-        pygame.draw.circle(screen, (30, 80, 40), (slime.centerx - 5 - cam.x, slime.centery - cam.y), 3)
-        pygame.draw.circle(screen, (30, 80, 40), (slime.centerx + 5 - cam.x, slime.centery - cam.y), 3)
+        if potion:
+            pygame.draw.rect(screen, (220, 60, 80), potion.move(-cam.x, -cam.y), border_radius=5)
+            pygame.draw.rect(screen, (255, 255, 255), potion.move(-cam.x + 8, -cam.y + 3).inflate(-14, -8))
+        if slime_hp > 0:
+            pygame.draw.ellipse(screen, (90, 200, 120), slime.move(-cam.x, -cam.y))
+        if slime_hp > 0:
+            pygame.draw.circle(screen, (30, 80, 40), (slime.centerx - 5 - cam.x, slime.centery - cam.y), 3)
+            pygame.draw.circle(screen, (30, 80, 40), (slime.centerx + 5 - cam.x, slime.centery - cam.y), 3)
+        if swing:
+            pygame.draw.arc(screen, (255, 255, 255), player.inflate(44, 44).move(-cam.x, -cam.y), 0, 3.14, 4)
+        pygame.draw.rect(screen, (40, 40, 40), (16, 16, 204, 22))
+        pygame.draw.rect(screen, (220, 60, 60), (18, 18, hp * 2, 18))
+        screen.blit(font.render(f"HP {hp}", True, (255, 255, 255)), (16, 42))
         pygame.display.flip()
         clock.tick(FPS)
         frames += 1
