@@ -94,18 +94,39 @@ def main():
     potion = pygame.Rect(8 * TILE + 6, 14 * TILE + 6, 20, 20)
     npc = pygame.Rect(5 * TILE + 4, 2 * TILE + 4, 24, 24)
     dialog = False
+    state = 'menu' if not shot else 'play'
     frames = 0
     running = True
     while running:
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
+            if event.type == pygame.KEYDOWN and state == 'menu' and event.key == pygame.K_RETURN:
+                state = 'play'
+            elif event.type == pygame.KEYDOWN and state == 'gameover' and event.key == pygame.K_r:
+                hp, slime_hp, state = 100, 60, 'play'
+                player.topleft = (SPAWN[0] * TILE + 4, SPAWN[1] * TILE + 4)
+                slime.topleft = (14 * TILE, 10 * TILE)
             if event.type == pygame.KEYDOWN and event.key == pygame.K_e and player.inflate(48, 48).colliderect(npc):
                 dialog = not dialog
             if event.type == pygame.KEYDOWN and event.key == pygame.K_SPACE and swing == 0:
                 swing = 12
                 if slime_hp > 0 and player.inflate(56, 56).colliderect(slime):
                     slime_hp -= 20
+        if hp <= 0:
+            state = 'gameover'
+        if state != 'play':
+            screen.fill((24, 34, 28))
+            title = 'PIXEL RPG' if state == 'menu' else 'GAME OVER'
+            hint = 'Tekan ENTER untuk mulai' if state == 'menu' else 'Tekan R untuk main lagi'
+            big = pygame.font.SysFont(None, 64)
+            screen.blit(big.render(title, True, (255, 220, 120)), (WIDTH // 2 - 130, 170))
+            screen.blit(font.render(hint, True, (255, 255, 255)), (WIDTH // 2 - 110, 260))
+            screen.blit(font.render('Gerak: WASD/panah  Serang: SPASI  Bicara: E', True, (200, 220, 200)), (WIDTH // 2 - 190, 300))
+            pygame.display.flip(); clock.tick(FPS); frames += 1
+            if shot and frames >= 5:
+                pygame.image.save(screen, shot); running = False
+            continue
         keys = pygame.key.get_pressed()
         dx = (keys[pygame.K_RIGHT] or keys[pygame.K_d]) - (keys[pygame.K_LEFT] or keys[pygame.K_a])
         dy = (keys[pygame.K_DOWN] or keys[pygame.K_s]) - (keys[pygame.K_UP] or keys[pygame.K_w])
