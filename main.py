@@ -73,6 +73,14 @@ def move(rect, dx, dy):
             elif dy < 0: rect.top = wall.bottom
 
 
+def chase(slime, player):
+    step = pygame.Vector2(player.center) - pygame.Vector2(slime.center)
+    if 0 < step.length() < 260:
+        step = step.normalize() * 1.6
+        move(slime, step.x, 0)
+        move(slime, 0, step.y)
+
+
 def main():
     pygame.init()
     screen = pygame.display.set_mode((WIDTH, HEIGHT))
@@ -80,6 +88,7 @@ def main():
     clock = pygame.time.Clock()
     shot = sys.argv[sys.argv.index("--screenshot") + 1] if "--screenshot" in sys.argv else None
     player = pygame.Rect(SPAWN[0] * TILE + 4, SPAWN[1] * TILE + 4, 24, 24)
+    slime = pygame.Rect(14 * TILE, 10 * TILE, 26, 22)
     frames = 0
     running = True
     while running:
@@ -95,9 +104,13 @@ def main():
             max(0, min(player.centerx - WIDTH // 2, len(MAP[0]) * TILE - WIDTH)),
             max(0, min(player.centery - HEIGHT // 2, len(MAP) * TILE - HEIGHT)),
         )
+        chase(slime, player)
         draw_map(screen, cam)
         pygame.draw.rect(screen, (240, 200, 80), player.move(-cam.x, -cam.y), border_radius=6)
         pygame.draw.circle(screen, (60, 60, 60), (player.centerx - cam.x, player.top + 8 - cam.y), 5)
+        pygame.draw.ellipse(screen, (90, 200, 120), slime.move(-cam.x, -cam.y))
+        pygame.draw.circle(screen, (30, 80, 40), (slime.centerx - 5 - cam.x, slime.centery - cam.y), 3)
+        pygame.draw.circle(screen, (30, 80, 40), (slime.centerx + 5 - cam.x, slime.centery - cam.y), 3)
         pygame.display.flip()
         clock.tick(FPS)
         frames += 1
