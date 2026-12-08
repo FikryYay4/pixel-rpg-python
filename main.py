@@ -200,11 +200,20 @@ class Enemy:
         self.sprite = make_sprite(rows, 3)
         self.flash = 0
         self.wobble = random.uniform(0, 6)
+        self.cooldown = random.randint(120, 260)
+        self.dash = 0
 
     def update(self, player, frame):
+        self.cooldown -= 1
         step = pygame.Vector2(player.center) - pygame.Vector2(self.rect.center)
         if 0 < step.length() < 300:
-            step = step.normalize() * self.speed
+            speed = self.speed
+            if self.kind == "bat" and self.cooldown <= 0:
+                self.dash, self.cooldown = 22, 240
+            if self.dash > 0:
+                speed *= 3.2
+                self.dash -= 1
+            step = step.normalize() * speed
             if self.kind == "bat":
                 step.y += math.sin(frame / 6 + self.wobble) * 1.4
             move(self.rect, step.x, 0)
@@ -321,9 +330,11 @@ def main():
             "potions": [pygame.Rect(8 * TILE + 6, 14 * TILE + 6, 20, 20),
                         pygame.Rect(25 * TILE + 6, 11 * TILE + 6, 20, 20)],
             "chests": [(pygame.Rect(27 * TILE, 2 * TILE + 2, 32, 30), False),
-                       (pygame.Rect(3 * TILE, 17 * TILE + 2, 32, 30), False)],
+                       (pygame.Rect(3 * TILE, 17 * TILE + 2, 32, 30), False),
+                       (pygame.Rect(15 * TILE, 17 * TILE + 2, 32, 30), False)],
             "npc": pygame.Rect(7 * TILE + 4, 2 * TILE + 4, 24, 24),
             "dialog": False, "hurt": 0, "swing": 0, "facing": 1, "message": "", "msg_time": 0,
+            "stage": 1, "arrows": [], "bones": [], "dash_cd": 0, "heal_cd": 0, "rare": "", "rare_time": 0,
         }
 
     g = reset()
@@ -367,6 +378,20 @@ def main():
                                 g["coins"] += random.randint(5, 15)
                                 burst(particles, enemy.rect.centerx, enemy.rect.centery, (250, 220, 90), 22)
                                 g["message"], g["msg_time"] = f"{enemy.kind.capitalize()} kalah! +koin", 150
+                elif state == "play" and event.key in (pygame.K_k, pygame.K_l):
+                    sounds.play("swing")
+                    g["arrows"].append([pygame.Vector2(g["player"].center), g["facing"]])
+                elif state == "play" and event.key == pygame.K_LSHIFT and g["dash_cd"] == 0:
+                    g["dash_cd"] = 180
+                    move(g["player"], g["facing"] * 74, 0)
+                    burst(particles, g["player"].centerx, g["player"].centery, (160, 220, 255), 18)
+                    g["message"], g["msg_time"] = "Skill bawaan: Dash Angin!", 130
+                elif state == "play" and event.key == pygame.K_q and g["heal_cd"] == 0:
+                    g["heal_cd"] = 900
+                    g["hp"] = min(100, g["hp"] + 35)
+                    sounds.play("pickup")
+                    burst(particles, g["player"].centerx, g["player"].centery, (140, 255, 170), 22)
+                    g["message"], g["msg_time"] = "Skill bawaan: Cahaya Penyembuh +35 HP", 160
                 elif state == "play" and event.key == pygame.K_e:
                     if g["player"].inflate(52, 52).colliderect(g["npc"]):
                         g["dialog"] = not g["dialog"]
@@ -375,13 +400,31 @@ def main():
                             g["chests"][i] = (chest, True)
                             sounds.play("chest")
                             burst(particles, chest.centerx, chest.top, (250, 220, 90), 26)
-                            if i == 0:
-                                g["damage"], g["weapon"] = 40, "Pedang Baja"
-                                g["message"] = "Peti harta: Pedang Baja! Damage naik."
+                            loot = random.choices(
+                                ["pedang", "busur", "koin", "potion", "zirah", "permata"],
+                                weights=[18, 14, 30, 20, 10, 8])[0]
+                            if loot == "pedang":
+                                g["damage"] += 20
+                                g["weapon"] = "Pedang Baja" if g["damage"] < 60 else "Pedang Legendaris"
+                                g["rare"] = f"ITEM LANGKA! {g['weapon']} (damage {g['damage']})"
+                            elif loot == "busur":
+                                g["damage"] += 10
+                                g["rare"] = "ITEM LANGKA! Busur Peri (panah K lebih kuat)"
+                            elif loot == "koin":
+                                amount = random.randint(30, 90)
+                                g["coins"] += amount
+                                g["message"] = f"Peti harta: {amount} koin!"
+                            elif loot == "potion":
+                                g["hp"] = 100
+                                g["message"] = "Peti harta: Elixir, HP penuh!"
+                            elif loot == "zirah":
+                                g["hp"] = min(140, g["hp"] + 40)
+                                g["rare"] = "ITEM LANGKA! Zirah Ksatria (+40 HP)"
                             else:
-                                g["coins"] += 50
-                                g["hp"] = min(100, g["hp"] + 50)
-                                g["message"] = "Peti harta: 50 koin + HP pulih!"
+                                g["coins"] += 150
+                                g["rare"] = "ITEM SANGAT LANGKA! Permata Naga (+150 koin)"
+                            if g["rare"]:
+                                g["rare_time"] = 260
                             g["msg_time"] = 220
 
         if state in ("menu", "pause", "gameover", "win"):
@@ -389,13 +432,13 @@ def main():
             veil = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
             veil.fill((16, 28, 22, 205))
             screen.blit(veil, (0, 0))
-            titles = {"menu": "PIXEL RPG", "pause": "PAUSE", "gameover": "GAME OVER", "win": "DESA SELAMAT!"}
+            titles = {"menu": "PIXEL RPG", "pause": "PAUSE", "gameover": "GAME OVER", "win": "TERIMA KASIH!"}
             title = big.render(titles[state], True, (255, 220, 120))
             screen.blit(title, title.get_rect(center=(WIDTH // 2, 150)))
             sub = {"menu": "Petualangan Desa - kalahkan semua monster!",
                    "pause": "Istirahat dulu, petualang.",
                    "gameover": f"Koin terkumpul: {g['coins']}",
-                   "win": f"Semua monster kalah. Koin: {g['coins']}"}[state]
+                   "win": f"Terima kasih sudah memainkan demo ini! Koin: {g['coins']}"}[state]
             label = font.render(sub, True, (255, 255, 255))
             screen.blit(label, label.get_rect(center=(WIDTH // 2, 215)))
             buttons = []
@@ -414,7 +457,7 @@ def main():
                         g, particles, state = reset(), [], "play"
                     else:
                         state = action
-            hint = small.render("Gerak WASD/panah | Serang SPASI | Interaksi E | Pause ESC | Mute M", True, (200, 220, 200))
+            hint = small.render("WASD gerak | SPASI pedang | K panah | SHIFT dash | Q heal | E interaksi | ESC pause", True, (200, 220, 200))
             screen.blit(hint, hint.get_rect(center=(WIDTH // 2, HEIGHT - 36)))
             pygame.display.flip()
             clock.tick(FPS)
@@ -441,6 +484,49 @@ def main():
                 g["hurt"] = 55
                 sounds.play("hurt")
                 burst(particles, g["player"].centerx, g["player"].centery, (240, 90, 90), 10)
+        g["dash_cd"] = max(0, g["dash_cd"] - 1)
+        g["heal_cd"] = max(0, g["heal_cd"] - 1)
+        g["rare_time"] = max(0, g["rare_time"] - 1)
+        for arrow in list(g["arrows"]):
+            arrow[0].x += arrow[1] * 9
+            rect = pygame.Rect(arrow[0].x - 8, arrow[0].y - 2, 16, 4)
+            if not (0 < arrow[0].x < len(MAP[0]) * TILE):
+                g["arrows"].remove(arrow)
+                continue
+            for enemy in list(g["enemies"]):
+                if rect.colliderect(enemy.rect):
+                    enemy.hp -= g["damage"]
+                    enemy.flash = 6
+                    sounds.play("hit")
+                    burst(particles, enemy.rect.centerx, enemy.rect.centery, (255, 230, 150))
+                    g["arrows"].remove(arrow)
+                    if enemy.hp <= 0:
+                        g["enemies"].remove(enemy)
+                        g["coins"] += random.randint(5, 15)
+                    break
+        for enemy in list(g["enemies"]):
+            if enemy.kind == "skeleton" and enemy.cooldown <= 0:
+                enemy.cooldown = 260
+                direction = (pygame.Vector2(g["player"].center) - pygame.Vector2(enemy.rect.center))
+                if direction.length():
+                    g["bones"].append([pygame.Vector2(enemy.rect.center), direction.normalize() * 4.2])
+                    g["message"], g["msg_time"] = "Skeleton melempar tulang!", 110
+            if enemy.kind == "slime" and enemy.hp <= enemy.max_hp // 2 and enemy.cooldown <= 0:
+                enemy.cooldown = 99999
+                baby = Enemy("slime", enemy.rect.x // TILE, enemy.rect.y // TILE)
+                baby.hp = baby.max_hp = 30
+                baby.rect.x += 34
+                g["enemies"].append(baby)
+                g["message"], g["msg_time"] = "Slime membelah diri!", 130
+        for bone in list(g["bones"]):
+            bone[0] += bone[1]
+            if pygame.Rect(bone[0].x - 5, bone[0].y - 5, 10, 10).colliderect(g["player"]) and g["hurt"] == 0:
+                g["hp"] -= 12
+                g["hurt"] = 55
+                sounds.play("hurt")
+                g["bones"].remove(bone)
+            elif not (0 < bone[0].x < len(MAP[0]) * TILE and 0 < bone[0].y < len(MAP) * TILE):
+                g["bones"].remove(bone)
         g["hurt"] = max(0, g["hurt"] - 1)
         g["swing"] = max(0, g["swing"] - 1)
         g["msg_time"] = max(0, g["msg_time"] - 1)
@@ -460,7 +546,16 @@ def main():
                 particles.remove(particle)
         if g["hp"] <= 0:
             state = "gameover"
-        elif not g["enemies"]:
+        elif not g["enemies"] and g["stage"] == 1:
+            g["stage"] = 2
+            g["enemies"] = [Enemy("skeleton", 24, 4), Enemy("skeleton", 10, 15),
+                            Enemy("bat", 18, 8), Enemy("bat", 26, 13), Enemy("slime", 14, 5)]
+            g["chests"].append((pygame.Rect(27 * TILE, 17 * TILE + 2, 32, 30), False))
+            g["player"].topleft = (2 * TILE, 17 * TILE)
+            g["rare"] = "STAGE 2: DUNGEON BAWAH TANAH"
+            g["rare_time"] = 300
+            sounds.play("chest")
+        elif not g["enemies"] and g["stage"] == 2:
             state = "win"
             sounds.play("win")
 
@@ -491,6 +586,26 @@ def main():
                     g["player"].bottom - hero.get_height() - cam.y - walk_bob)
         pygame.draw.ellipse(screen, (0, 0, 0, 60), (g["player"].x - cam.x, g["player"].bottom - 6 - cam.y, 24, 8))
         screen.blit(hero_sprite, hero_pos)
+        # properti senjata di tangan pemain
+        hand = pygame.Vector2(g["player"].centerx - cam.x + g["facing"] * 16,
+                              g["player"].centery - cam.y + 4)
+        swing_angle = (-1.9 + (12 - g["swing"]) / 12 * 2.6) if g["swing"] else 0.7
+        tip = hand + pygame.Vector2(math.cos(swing_angle) * g["facing"], math.sin(swing_angle)) * 34
+        blade = (250, 220, 90) if "Legendaris" in g["weapon"] else (210, 220, 230) if "Baja" in g["weapon"] else (170, 120, 70)
+        pygame.draw.line(screen, blade, hand, tip, 5)
+        pygame.draw.line(screen, (90, 60, 30), hand - (tip - hand).normalize() * 7, hand, 5)
+        bow_pos = hand + pygame.Vector2(-g["facing"] * 26, -6)
+        pygame.draw.arc(screen, (140, 95, 50), pygame.Rect(bow_pos.x - 8, bow_pos.y - 16, 16, 32),
+                        -1.2 if g["facing"] > 0 else 1.9, 1.2 if g["facing"] > 0 else 4.4, 3)
+        for pos, direction in g["arrows"]:
+            start = (pos.x - cam.x - direction * 12, pos.y - cam.y)
+            end = (pos.x - cam.x + direction * 10, pos.y - cam.y)
+            pygame.draw.line(screen, (230, 200, 150), start, end, 3)
+            pygame.draw.circle(screen, (240, 240, 240), end, 3)
+        for pos, _vel in g["bones"]:
+            pygame.draw.circle(screen, (245, 245, 240), (pos.x - cam.x - 5, pos.y - cam.y), 4)
+            pygame.draw.circle(screen, (245, 245, 240), (pos.x - cam.x + 5, pos.y - cam.y), 4)
+            pygame.draw.line(screen, (245, 245, 240), (pos.x - cam.x - 5, pos.y - cam.y), (pos.x - cam.x + 5, pos.y - cam.y), 4)
         if g["swing"]:
             arc = pygame.Rect(0, 0, 76, 76)
             arc.center = (g["player"].centerx - cam.x + g["facing"] * 24, g["player"].centery - cam.y)
@@ -501,6 +616,10 @@ def main():
             particle.draw(screen, cam)
 
         # suasana: vignette hangat
+        if g["stage"] == 2:
+            dungeon = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
+            dungeon.fill((18, 16, 44, 92))
+            screen.blit(dungeon, (0, 0))
         vignette = pygame.Surface((WIDTH, HEIGHT), pygame.SRCALPHA)
         pygame.draw.ellipse(vignette, (255, 190, 90, 26), (-WIDTH // 3, -HEIGHT // 2, WIDTH, HEIGHT))
         pygame.draw.rect(vignette, (10, 20, 40, 34), (0, HEIGHT - 90, WIDTH, 90))
@@ -514,6 +633,16 @@ def main():
         screen.blit(small.render(f"Koin: {g['coins']}   Musuh: {len(g['enemies'])}", True, (255, 230, 150)), (22, 48))
         screen.blit(small.render(f"Senjata: {g['weapon']} (dmg {g['damage']})", True, (200, 225, 255)), (22, 72))
         screen.blit(small.render("ESC pause | M mute", True, (220, 220, 220)), (WIDTH - 170, 16))
+        dash = "siap" if g["dash_cd"] == 0 else f"{g['dash_cd'] // 60 + 1}d"
+        heal = "siap" if g["heal_cd"] == 0 else f"{g['heal_cd'] // 60 + 1}d"
+        screen.blit(small.render(f"Stage {g['stage']} | Panah K | Dash SHIFT ({dash}) | Heal Q ({heal})",
+                                 True, (255, 255, 255)), (WIDTH - 430, HEIGHT - 30))
+        if g["rare_time"]:
+            banner = pygame.Rect(WIDTH // 2 - 300, 86, 600, 52)
+            pygame.draw.rect(screen, (44, 32, 8), banner, border_radius=12)
+            pygame.draw.rect(screen, (255, 210, 80), banner, 3, border_radius=12)
+            label = font.render(g["rare"], True, (255, 230, 140))
+            screen.blit(label, label.get_rect(center=banner.center))
         if g["player"].inflate(52, 52).colliderect(g["npc"]) and not g["dialog"]:
             screen.blit(font.render("Tekan E untuk bicara", True, (255, 255, 255)), (WIDTH // 2 - 105, HEIGHT - 64))
         for chest, opened in g["chests"]:
